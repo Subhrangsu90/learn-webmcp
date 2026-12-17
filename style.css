@@ -1,15 +1,154 @@
+/* ============================================
+   Look: chunky italic title on a tilted yellow
+   banner, monospace text, speckled paper.
+   ============================================ */
+
+@import url("https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Space+Mono:ital,wght@1,700&display=swap");
+
+:root {
+	--yellow: #fbbf47;
+	--ink: #111;
+	--paper: #f8f8f6;
+	--muted: #8a8a8a;
+	--mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
+	--display: "Space Mono", ui-monospace, monospace;
+}
+
+/* ---------- Page + speckled paper background ---------- */
 body {
-    font-family: system-ui, sans-serif;
-    max-width: 480px;
-    margin: 40px auto;
+	font-family: var(--mono);
+	color: var(--ink);
+	max-width: 640px;
+	margin: 60px auto;
+	padding: 0 20px;
+	background-color: var(--paper);
+	background-image:
+		radial-gradient(circle, rgba(0, 0, 0, 0.22) 1px, transparent 1.4px),
+		radial-gradient(circle, rgba(0, 0, 0, 0.12) 1px, transparent 1.4px),
+		radial-gradient(circle, rgba(0, 0, 0, 0.18) 0.8px, transparent 1.2px);
+	background-size: 37px 41px, 53px 29px, 71px 67px;
+	background-position: 0 0, 19px 13px, 7px 31px;
+}
+
+/* ---------- Title on a tilted yellow banner ---------- */
+h1 {
+	font-family: var(--display);
+	font-style: italic;
+	font-weight: 700;
+	font-size: 3rem;
+	letter-spacing: -0.02em;
+	line-height: 1.1;
+	margin: 0 0 32px -12px;
+	padding: 22px 28px 26px;
+	background: var(--yellow);
+	transform: rotate(-1.2deg);
+	/* uneven edges, like a strip of tape */
+	clip-path: polygon(0 10%, 100% 0, 99.6% 90%, 0.4% 100%);
+}
+
+/* ---------- Add form ---------- */
+#add-form {
+	display: flex;
+	gap: 10px;
+	margin-bottom: 28px;
+}
+
+#todo-text {
+	flex: 1;
+	font: inherit;
+	font-size: 1rem;
+	padding: 10px 12px;
+	color: var(--ink);
+	background: #fff;
+	border: 1.5px solid var(--ink);
+	border-radius: 3px;
+}
+
+#todo-text::placeholder {
+	color: var(--muted);
+}
+
+#todo-text:focus {
+	outline: none;
+	box-shadow: 4px 4px 0 var(--yellow);
+}
+
+/* Yellow tab-style button, like "Show Notes" */
+#add-form button {
+	font-family: var(--display);
+	font-style: italic;
+	font-weight: 700;
+	font-size: 1rem;
+	padding: 10px 22px;
+	color: var(--ink);
+	background: var(--yellow);
+	border: none;
+	border-radius: 10px 10px 0 0;
+	cursor: pointer;
+	transition: transform 0.15s;
+}
+
+#add-form button:hover {
+	transform: translateY(-2px) rotate(-1deg);
+}
+
+/* ---------- To-do list: items look like the #tag chips ---------- */
+#list {
+	list-style: none;
+	padding: 0;
+	margin: 0;
 }
 
 li {
-    cursor: pointer;
-    padding: 4px 0;
+	position: relative; /* anchor for the absolute Remove button */
+	cursor: pointer;
+	padding: 10px 100px 10px 12px; /* right space for the Remove button */
+	margin-bottom: 10px;
+	background: rgba(255, 255, 255, 0.6);
+	border: 1px solid var(--ink);
+	border-radius: 3px;
+	transition: background 0.15s, transform 0.15s;
+}
+
+li:hover {
+	background: var(--yellow);
+	transform: rotate(-0.4deg);
 }
 
 li.done {
-    text-decoration: line-through;
-    color: gray;
+	text-decoration: line-through;
+	text-decoration-color: var(--yellow);
+	text-decoration-thickness: 3px;
+	color: var(--muted);
+	border-style: dashed;
+	border-color: var(--muted);
+}
+
+/* keep the strike line visible on the yellow hover */
+li.done:hover {
+	text-decoration-color: var(--ink);
+}
+
+/* "Remove" button inside each item.
+   position: absolute takes it out of the normal flow, and CSS never passes
+   text-decoration (the line-through) on to out-of-flow children. */
+#list button {
+	position: absolute;
+	right: 12px;
+	top: 50%;
+	transform: translateY(-50%);
+	font: inherit;
+	font-size: 0.8rem;
+	padding: 4px 10px;
+	color: var(--ink);
+	background: transparent;
+	border: 1px solid var(--ink);
+	border-radius: 3px;
+	cursor: pointer;
+	text-decoration: none;
+}
+
+#list button:hover {
+	color: #fff;
+	background: var(--ink);
 }
