@@ -1,0 +1,12 @@
+# Dependencies (if you use npx/npm later)
+node_modules/
+
+# Secrets (API keys for agent extensions, Step 15)
+.env
+.env.*
+
+# OS / editor junk
+.DS_Store
+Thumbs.db
+.vscode/
+*.log

@@ -1,0 +1,15 @@
+body {
+    font-family: system-ui, sans-serif;
+    max-width: 480px;
+    margin: 40px auto;
+}
+
+li {
+    cursor: pointer;
+    padding: 4px 0;
+}
+
+li.done {
+    text-decoration: line-through;
+    color: gray;
+}
