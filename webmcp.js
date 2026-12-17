@@ -32,7 +32,7 @@ const addTodoTool = {
 const listTodosTool = {
 	name: "list_todos",
 	description:
-		"Returns every item on the to-do list with its id, text, done status and a remove button for each item.",
+		"Returns every item on the to-do list with its id, text, and done status, one item per line.",
 	inputSchema: {
 		type: "object",
 		properties: {},
@@ -71,7 +71,9 @@ const updateTodosTool = {
 			throw new Error(
 				`No to-do with id ${id}. Call list_todos to see valid ids.`,
 			);
-		} else setDone(id, action === "complete");
+		}
+		if (action === "toggle") toggleTodo(id);
+		else setDone(id, action === "complete");
 		return `To-do #${id} "${todo.text}" is now ${todo.done ? "done" : "not done"}.`;
 	},
 };
@@ -106,9 +108,10 @@ if (!mc) {
 		"WebMCP is not available. Enable chrome://flags/#enable-webmcp-testing",
 	);
 } else {
-	await mc.registerTool(deleteTodoTool); // top-level await works in modules, but not in scripts, so we wrap it in an async IIFE
-	await mc.registerTool(updateTodosTool); // top-level await works in modules, but not in scripts, so we wrap it in an async IIFE
-	await mc.registerTool(addTodoTool); // top-level await works in modules, but not in scripts, so we wrap it in an async IIFE
-	await mc.registerTool(listTodosTool); // top-level await works in modules, but not in scripts, so we wrap it in an async IIFE
+	// webmcp.js is a module (type="module"), so top-level await works here without an async wrapper
+	await mc.registerTool(deleteTodoTool);
+	await mc.registerTool(updateTodosTool);
+	await mc.registerTool(addTodoTool);
+	await mc.registerTool(listTodosTool);
 	console.log("Tools registered ✅");
 }

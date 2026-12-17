@@ -4,8 +4,20 @@ let nextId = 1;
 // Fires "change" every time the list changes (in step 8)
 export const changes = new EventTarget();
 
-// Add a new todo to the list and re-render the UI
-export function addTodo(text) {
+const MAX_TEXT_LENGTH = 200;
+
+// Add a new todo to the list and re-render the UI.
+// Validation lives here, so the Add button and the agent's add_todo tool both get it.
+export function addTodo(rawText) {
+	const text = String(rawText ?? "").trim();
+	if (!text) {
+		throw new Error("A to-do needs some text.");
+	}
+	if (text.length > MAX_TEXT_LENGTH) {
+		throw new Error(
+			`A to-do can be at most ${MAX_TEXT_LENGTH} characters (got ${text.length}).`,
+		);
+	}
 	const todo = { id: nextId++, text, done: false };
 	todos.push(todo);
 	render();
@@ -63,7 +75,17 @@ function render() {
 document.getElementById("add-form").addEventListener("submit", (e) => {
 	e.preventDefault();
 	const input = document.getElementById("todo-text");
-	console.log(input.value.trim());
-	addTodo(input.value.trim());
-	input.value = "";
+	try {
+		addTodo(input.value);
+		input.value = "";
+	} catch (err) {
+		// Show the error as the browser's own validation bubble on the input
+		input.setCustomValidity(err.message);
+		input.reportValidity();
+	}
+});
+
+// Clear the error as soon as the user types again
+document.getElementById("todo-text").addEventListener("input", (e) => {
+	e.target.setCustomValidity("");
 });

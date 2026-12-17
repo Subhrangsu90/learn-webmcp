@@ -2,6 +2,7 @@
 
 My own notes while learning WebMCP by building a to-do app.
 Step-by-step course: [../LEARN-WEBMCP.md](../LEARN-WEBMCP.md)
+How it works under the hood: [webmcp-deep-dive.md](webmcp-deep-dive.md)
 Main source: [Chrome docs: WebMCP](https://developer.chrome.com/docs/ai/webmcp)
 
 **Contents**
