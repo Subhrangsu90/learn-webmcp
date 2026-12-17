@@ -21,6 +21,14 @@ export function toggleTodo(id) {
 	return todo;
 }
 
+export function setDone(id, done) {
+	const todo = todos.find((t) => t.id === id);
+	if (!todo) return null;
+	todo.done = done;
+	render();
+	return todo;
+}
+
 // Remove a todo from the list and re-render the UI
 export function removeTodo(id) {
 	const index = todos.findIndex((t) => t.id === id);

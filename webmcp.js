@@ -1,4 +1,11 @@
-import { todos, addTodo, toggleTodo, removeTodo, changes } from "./app.js";
+import {
+	todos,
+	addTodo,
+	toggleTodo,
+	removeTodo,
+	changes,
+	setDone,
+} from "./app.js";
 
 const mc = document.modelContext;
 
@@ -39,11 +46,42 @@ const listTodosTool = {
 	},
 };
 
+const updateTodosTool = {
+	name: "update_todo",
+	description: "Mark a to-do as complete or not complete.",
+	inputSchema: {
+		type: "object",
+		properties: {
+			id: {
+				type: "integer",
+				description: "The to-do id, from the list_todos tool.",
+			},
+			action: {
+				type: "string",
+				enum: ["complete", "reopen", "toggle"],
+				description:
+					"complete = mark as done, reopen = mark as not done, toggle = switch between done and not done.",
+			},
+		},
+		required: ["id"],
+	},
+	execute: async ({ id, action = "toggle" }) => {
+		const todo = todos.find((t) => t.id === id);
+		if (!todo) {
+			throw new Error(
+				`No to-do with id ${id}. Call list_todos to see valid ids.`,
+			);
+		} else setDone(id, action === "complete");
+		return `To-do #${id} "${todo.text}" is now ${todo.done ? "done" : "not done"}.`;
+	},
+};
+
 if (!mc) {
 	console.warn(
 		"WebMCP is not available. Enable chrome://flags/#enable-webmcp-testing",
 	);
 } else {
+	await mc.registerTool(updateTodosTool); // top-level await works in modules, but not in scripts, so we wrap it in an async IIFE
 	await mc.registerTool(addTodoTool); // top-level await works in modules, but not in scripts, so we wrap it in an async IIFE
 	await mc.registerTool(listTodosTool); // top-level await works in modules, but not in scripts, so we wrap it in an async IIFE
 	console.log("Tools registered ✅");
