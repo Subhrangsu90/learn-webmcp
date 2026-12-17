@@ -76,11 +76,37 @@ const updateTodosTool = {
 	},
 };
 
+const deleteTodoTool = {
+	name: "delete_todo",
+	description: "Permanently deletes one to-do from the list.",
+	inputSchema: {
+		type: "object",
+		properties: {
+			id: {
+				type: "integer",
+				description: "The to-do id, from the list_todos tool.",
+			},
+		},
+		required: ["id"],
+	},
+	annotations: { consequentialHint: true },
+	execute: async ({ id }) => {
+		const removed = removeTodo(id);
+		if (!removed)
+			throw new Error(
+				`No to-do with id ${id}. Call list_todos to see valid ids.`,
+			);
+
+		return `Deleted to-do #${id}: ${removed.text}`;
+	},
+};
+
 if (!mc) {
 	console.warn(
 		"WebMCP is not available. Enable chrome://flags/#enable-webmcp-testing",
 	);
 } else {
+	await mc.registerTool(deleteTodoTool); // top-level await works in modules, but not in scripts, so we wrap it in an async IIFE
 	await mc.registerTool(updateTodosTool); // top-level await works in modules, but not in scripts, so we wrap it in an async IIFE
 	await mc.registerTool(addTodoTool); // top-level await works in modules, but not in scripts, so we wrap it in an async IIFE
 	await mc.registerTool(listTodosTool); // top-level await works in modules, but not in scripts, so we wrap it in an async IIFE
