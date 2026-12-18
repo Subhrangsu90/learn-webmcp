@@ -50,6 +50,16 @@ export function removeTodo(id) {
 	return removed;
 }
 
+//
+export function clearCompleted() {
+	const before = todos.length;
+	for (let i = todos.length - 1; i >= 0; i--) {
+		if (todos[i].done) todos.splice(i, 1);
+	}
+	render();
+	return before - todos.length;
+}
+
 // Render the UI based on the current state of the todos array
 function render() {
 	const list = document.getElementById("list");

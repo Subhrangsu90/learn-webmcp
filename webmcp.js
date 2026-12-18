@@ -5,6 +5,7 @@ import {
 	removeTodo,
 	changes,
 	setDone,
+	clearCompleted,
 } from "./app.js";
 
 const mc = document.modelContext;
@@ -46,7 +47,7 @@ const listTodosTool = {
 	},
 };
 
-const updateTodosTool = {
+const updateTodoTool = {
 	name: "update_todo",
 	description: "Mark a to-do as complete or not complete.",
 	inputSchema: {
@@ -108,15 +109,88 @@ const deleteTodoTool = {
 	},
 };
 
+const clearCompletedTool = {
+	name: "clear_completed",
+	description: "Deletes every to-do that is marked as done.",
+	inputSchema: { type: "object", properties: {} },
+	annotations: { consequentialHint: true },
+	execute: async () => `Removed ${clearCompleted()} completed to-do(s).`,
+};
+
+let clearController = null; // null = tool not registered
+
+async function syncClearCompletedTool() {
+	const hasDone = todos.some((t) => t.done);
+
+	if (hasDone && !clearController) {
+		clearController = new AbortController();
+		await mc.registerTool(clearCompletedTool, {
+			signal: clearController.signal,
+		});
+	} else if (!hasDone && clearController) {
+		clearController.abort(); // ← this unregisters the tool
+		clearController = null;
+	}
+}
+
+function wait(ms, signal) {
+	return new Promise((resolve, reject) => {
+		const timer = setTimeout(resolve, ms);
+		signal?.addEventListener(
+			"abort",
+			() => {
+				clearTimeout(timer);
+				reject(signal.reason);
+			},
+			{ once: true },
+		);
+	});
+}
+const suggestTodosTool = {
+	name: "suggest_todos",
+	description:
+		"Fetches a list of to-do ideas the user might want to add. Does not add them.",
+	inputSchema: { type: "object", properties: {} },
+	annotations: { readOnlyHint: true, untrustedContentHint: true }, // external data!
+	execute: async (_input, { signal }) => {
+		await wait(3000, signal); // pretend the server is slow
+		const res = await fetch("./ideas.json", { signal });
+		const ideas = await res.json();
+		return "Ideas: " + ideas.join(", ");
+	},
+};
+const staticTools = [
+	addTodoTool,
+	listTodosTool,
+	updateTodoTool,
+	deleteTodoTool,
+	suggestTodosTool,
+];
+
 if (!mc) {
 	console.warn(
 		"WebMCP is not available. Enable chrome://flags/#enable-webmcp-testing",
 	);
 } else {
-	// webmcp.js is a module (type="module"), so top-level await works here without an async wrapper
-	await mc.registerTool(deleteTodoTool);
-	await mc.registerTool(updateTodosTool);
-	await mc.registerTool(addTodoTool);
-	await mc.registerTool(listTodosTool);
-	console.log("Tools registered ✅");
+	const batch = new AbortController();
+	try {
+		await Promise.all(
+			staticTools.map((tool) =>
+				mc.registerTool(tool, { signal: batch.signal }),
+			),
+		);
+		console.log(`Registered ${staticTools.length} tools ✅`);
+
+		// Only after success. Otherwise clear_completed could still appear after a rollback.
+		changes.addEventListener("change", syncClearCompletedTool);
+		mc.addEventListener("toolchange", async () => {
+			console.log(
+				"🔧 tools now:",
+				(await mc.getTools()).map((t) => t.name).join(", "),
+			);
+		});
+	} catch (err) {
+		batch.abort(); // unregister everything that did succeed
+		console.error("Tool registration failed, rolled back:", err);
+	}
 }
