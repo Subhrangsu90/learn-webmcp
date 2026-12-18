@@ -24,7 +24,7 @@ const addTodoTool = {
 		required: ["text"],
 	},
 	execute: async ({ text }) => {
-		const todo = addTodo(text); // same funnction the add button uses
+		const todo = addTodo(text); // same function the add button uses
 		return `Added todo #${todo.id}: ${todo.text}`;
 	},
 };
@@ -70,6 +70,11 @@ const updateTodosTool = {
 		if (!todo) {
 			throw new Error(
 				`No to-do with id ${id}. Call list_todos to see valid ids.`,
+			);
+		}
+		if (!["complete", "reopen", "toggle"].includes(action)) {
+			throw new Error(
+				`Unknown action "${action}". Use complete, reopen, or toggle.`,
 			);
 		}
 		if (action === "toggle") toggleTodo(id);

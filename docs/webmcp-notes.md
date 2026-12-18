@@ -1,7 +1,7 @@
 # WebMCP Learning Notes
 
 My own notes while learning WebMCP by building a to-do app.
-Step-by-step course: [../LEARN-WEBMCP.md](../LEARN-WEBMCP.md)
+Step-by-step course: [../README.md](../README.md)
 How it works under the hood: [webmcp-deep-dive.md](webmcp-deep-dive.md)
 Main source: [Chrome docs: WebMCP](https://developer.chrome.com/docs/ai/webmcp)
 
@@ -41,8 +41,8 @@ functions your UI already uses.
 
 ## 2. Setup
 
-WebMCP needs Chrome 149 or later with one flag turned on. The page must be served over
-http, not opened as a file.
+WebMCP starts at Chrome 149, but my course needs **Chrome 156 or later**, with one flag
+turned on. The page must be served over http, not opened as a file.
 
 1. Check the version at `chrome://version`.
 2. Open `chrome://flags/#enable-webmcp-testing`, set it to **Enabled**, and relaunch Chrome.
@@ -59,8 +59,10 @@ if (!mc) {
 }
 ```
 
-The API lives on `document.modelContext`, not on `navigator.modelContext` as some older
-posts say. The docs show no official way to detect it, so this check is my own approach.
+The API lives on `document.modelContext`. Some older posts say `navigator.modelContext`, but
+Chrome 152 removed that. The docs' [updates page](https://developer.chrome.com/docs/ai/webmcp/updates)
+detects it with `document.modelContext || navigator.modelContext`; the second half is only
+for Chrome 151 and older.
 
 For a live site, register for the
 [WebMCP origin trial](https://developer.chrome.com/origintrials/#/register_trial/4163014905550602241).
@@ -105,11 +107,14 @@ const addTodoTool = {
 };
 ```
 
-- `input` arrives as a JavaScript object. Don't `JSON.parse` it; stringified input is
-  deprecated from Chrome 155.
+- `input` arrives as a JavaScript object, so don't `JSON.parse` it. The caller passes an
+  object to `executeTool` too. A JSON string there is the old form: deprecated in Chrome
+  155, and Chrome 159 rejects it.
 - The agent reads the string you return, so make it say what happened.
-- To report a problem, `throw new Error('...')` with a message that tells the agent how
-  to fix the call.
+- `throw new Error('...')` marks the call as failed, and DevTools shows the message. The
+  caller of `executeTool` doesn't get it: in Chrome 159 it only sees `OperationError: Tool
+  execution failed.` If the agent needs the reason, return it as a normal result. See
+  [deep dive, section 5](webmcp-deep-dive.md#5-errors-what-the-agent-really-sees).
 
 ---
 
@@ -226,7 +231,7 @@ form, but the user still clicks Submit.
 
 | Attribute              | Goes on  | Meaning                                                                                             |
 | ---------------------- | -------- | --------------------------------------------------------------------------------------------------- |
-| `toolname`             | `<form>` | The tool name. Removing it unregisters the tool                                                     |
+| `toolname`             | `<form>` | The tool name. Removing it or `tooldescription` unregisters the tool                                |
 | `tooldescription`      | `<form>` | What the tool does                                                                                  |
 | `toolparamdescription` | A field  | The parameter description. If it's missing, Chrome uses the `<label>` text, then `aria-description` |
 | `toolautosubmit`       | `<form>` | The agent's call also submits the form                                                              |
@@ -273,9 +278,12 @@ form.addEventListener("submit", (e) => {
 | Hook                                             | When it applies                                 |
 | ------------------------------------------------ | ----------------------------------------------- |
 | `toolactivated` event on `document.modelContext` | After the agent has filled in the fields        |
-| `toolcancel` event on `document.modelContext`    | When the user cancels, or the form is `reset()` |
+| `toolcancel` event on `document.modelContext`    | When the call is cancelled (see below)          |
 | `form:tool-form-active` CSS                      | While the agent is working on the form          |
 | `:tool-submit-active` CSS                        | On the submit button, during that time          |
+
+The docs say `reset()` fires `toolcancel` too, but in Chrome 159 it ended the call without
+firing the event.
 
 Both events carry `e.toolName`. Listen for them on `document.modelContext`, because
 `window.ontoolactivated` isn't supported from Chrome 156.
@@ -329,7 +337,7 @@ Good tools are small, honest and safe. Tick an item when every tool in the app m
       because of prompt injection.
 - [ ] Tools stay same-origin unless you share them with trusted sites via `exposedTo`.
       An iframe needs `allow="tools"`.
-- [ ] Size limits: name 30 characters, parameter description 150, tool description 500,
+- [ ] Size limits: tool and parameter names 30 characters, parameter description 150, tool description 500,
       output 1,500.
 
 Sources: [best practices](https://developer.chrome.com/docs/ai/webmcp/best-practices),
@@ -339,7 +347,7 @@ Sources: [best practices](https://developer.chrome.com/docs/ai/webmcp/best-pract
 
 ## 10. My to-do app: progress
 
-Tick a step when you finish it in [LEARN-WEBMCP.md](../LEARN-WEBMCP.md).
+Tick a step when you finish it in [README.md](../README.md).
 
 | Done | Step | Feature                          | Tool or API                                           |
 | :--: | ---- | -------------------------------- | ----------------------------------------------------- |
@@ -360,5 +368,6 @@ Tick a step when you finish it in [LEARN-WEBMCP.md](../LEARN-WEBMCP.md).
 |  ⬜  | 14   | Newer Chrome extras              | `outputSchema`, `waitForToolsUntil`                   |
 |  ⬜  | 15   | Test with a real agent           | The Inspector extension or DevTools MCP               |
 |  ⬜  | 16   | Best-practice review             | [The checklist above](#9-best-practices-and-security) |
+|  ⬜  | 17   | Tool that needs a permission     | `remind_me`, `Notification.permission`                |
 
 ✅ done · ⏳ in progress · ⬜ not started

@@ -26,13 +26,16 @@ Step 13 Agent UI feedback                 (toolactivated / toolcancel / CSS)
 Step 14 (Optional, newer Chrome) outputSchema + waitForToolsUntil
 Step 15 Test with a real AI agent
 Step 16 Best-practice and security checklist
+Step 17 Browser permissions: remind_me    (Notification, ask from a button)
 ```
 
 ---
 
 ## Step 0 — Setup
 
-1. Use **Chrome 149 or later**. Check the version at `chrome://version`.
+1. Use **Chrome 156 or later**. Check the version at `chrome://version`. WebMCP itself starts
+   at 149, but this course also uses `consequentialHint` (154), object input for
+   `executeTool` (155), and tool events on `document.modelContext` (156).
 2. Open `chrome://flags/#enable-webmcp-testing`, set it to **Enabled**, and relaunch Chrome.
 3. Create this folder layout (empty files for now):
 
@@ -139,7 +142,9 @@ function render() {
 document.getElementById('add-form').addEventListener('submit', (e) => {
   e.preventDefault();
   const input = document.getElementById('todo-text');
-  addTodo(input.value.trim());
+  const text = input.value.trim();
+  if (!text) return;                         // `required` accepts spaces, so check here too
+  addTodo(text);
   input.value = '';
 });
 ```
@@ -153,7 +158,7 @@ Leave **webmcp.js** empty for now.
 ## Step 2 — Feature detection
 
 The API lives on **`document.modelContext`**. Some older blog posts say
-`navigator.modelContext`, but the current Chrome docs use `document`.
+`navigator.modelContext`, but Chrome 152 removed that.
 
 **webmcp.js**
 ```js
@@ -170,8 +175,9 @@ if (!mc) {
 
 ✅ **Test:** open DevTools → Console. You should see the ✅ message. If not, go back to Step 0.
 
-> The docs show no official detection pattern. Checking `document.modelContext` is my
-> suggestion, so don't treat it as official.
+> The docs' [updates page](https://developer.chrome.com/docs/ai/webmcp/updates) uses
+> `document.modelContext || navigator.modelContext`. The second half is only for Chrome 151
+> and older, so this course leaves it out.
 
 ---
 
@@ -216,8 +222,9 @@ if (!mc) {
 }
 ```
 
-Tip: `input` arrives as a **JavaScript object**. Don't `JSON.parse` it, because the
-stringified form is deprecated (Chrome 155).
+Tip: `input` arrives as a **JavaScript object**, so don't `JSON.parse` it. The caller also
+passes an object to `executeTool` (Step 4). Passing a JSON string there is the old form:
+deprecated in Chrome 155, and Chrome 159 rejects it with a `TypeError`.
 
 ---
 
@@ -233,7 +240,7 @@ DevTools → **Application** tab → sidebar → **WebMCP**.
 ### B) From the console (this is how an agent calls a tool)
 ```js
 const tools = await document.modelContext.getTools();
-console.table(tools.map(t => ({ name: t.name, source: t.source })));
+console.table(tools.map(t => ({ name: t.name, origin: t.origin })));
 
 const addTool = tools.find(t => t.name === 'add_todo');
 await document.modelContext.executeTool(addTool, { text: 'Buy milk' });
@@ -279,8 +286,8 @@ Then register it below the first tool:
 
 Two lessons:
 - **`enum`** gives the agent a fixed set of choices.
-- **Validate strictly in code, loosely in the schema.** When the input is wrong, throw
-  an error that tells the agent how to fix it.
+- **Validate strictly in code, loosely in the schema.** The schema only guides the agent,
+  so check the input yourself and throw an error that says how to fix it.
 
 First, add a helper to **app.js**:
 ```js
@@ -315,6 +322,9 @@ const updateTodoTool = {
     if (!todo) {
       throw new Error(`No to-do with id ${id}. Call list_todos to see valid ids.`);
     }
+    if (!['complete', 'reopen', 'toggle'].includes(action)) {
+      throw new Error(`Unknown action "${action}". Use complete, reopen, or toggle.`);
+    }
     if (action === 'toggle') toggleTodo(id);
     else setDone(id, action === 'complete');
     return `To-do #${id} "${todo.text}" is now ${todo.done ? 'done' : 'not done'}.`;
@@ -324,7 +334,12 @@ const updateTodoTool = {
 Register it with `await mc.registerTool(updateTodoTool);`
 
 ✅ **Test:** run it with a **wrong** id such as `999`. The Invoked tools log shows
-**Error** and your message. That message is what the agent reads, so make it helpful.
+**Error** and your message.
+
+> ⚠️ A caller of `executeTool` doesn't get that message. In Chrome 159 it only sees
+> `OperationError: Tool execution failed.` If the agent needs the reason to recover,
+> **return** it as a normal result instead of throwing. See
+> [deep dive, section 5](docs/webmcp-deep-dive.md#5-errors-what-the-agent-really-sees).
 
 ---
 
@@ -493,20 +508,21 @@ if (!mc) {
   try {
     await Promise.all(staticTools.map(tool => mc.registerTool(tool, { signal: batch.signal })));
     console.log(`Registered ${staticTools.length} tools ✅`);
+
+    // Only after success. Otherwise clear_completed could still appear after a rollback.
+    changes.addEventListener('change', syncClearCompletedTool);
+    mc.addEventListener('toolchange', async () => {
+      console.log('🔧 tools now:', (await mc.getTools()).map(t => t.name).join(', '));
+    });
   } catch (err) {
     batch.abort();               // unregister everything that did succeed
     console.error('Tool registration failed, rolled back:', err);
   }
-
-  changes.addEventListener('change', syncClearCompletedTool);
-  mc.addEventListener('toolchange', async () => {
-    console.log('🔧 tools now:', (await mc.getTools()).map(t => t.name).join(', '));
-  });
 }
 ```
 
 ✅ **Test:** break one tool on purpose (for example, use the same `name` twice) and
-reload. Nothing should stay registered. Then fix it.
+reload. Nothing should stay registered, even after you complete a to-do. Then fix it.
 
 ---
 
@@ -553,8 +569,8 @@ for you. Create **feedback.html**:
 The attributes:
 | Attribute | On | Meaning |
 |---|---|---|
-| `toolname` | `<form>` | Tool name. Removing it unregisters the tool. |
-| `tooldescription` | `<form>` | What the tool does. |
+| `toolname` | `<form>` | Tool name. |
+| `tooldescription` | `<form>` | What the tool does. Removing this or `toolname` unregisters the tool. |
 | `toolparamdescription` | field | Parameter description. Without it, Chrome uses the `<label>` text, then `aria-description`. |
 | `toolautosubmit` | `<form>` | The agent's call also submits the form (Step 12). |
 
@@ -625,7 +641,8 @@ mc?.addEventListener('toolcancel', (e) => {
 });
 ```
 - `toolactivated` fires after the fields are pre-filled.
-- `toolcancel` fires when the user cancels or the form is `reset()`.
+- `toolcancel` fires when the call is cancelled. The docs say `reset()` fires it too, but in
+  Chrome 159 `reset()` ended the call without firing it.
 
 ### CSS pseudo-classes
 Add to **style.css**:
@@ -706,7 +723,9 @@ Pick one:
    ```json
    "args": ["chrome-devtools-mcp@latest", "--categoryExperimentalWebmcp"]
    ```
-   This turns on `list_webmcp_tools` and `execute_webmcp_tool`.
+   This turns on `list_webmcp_tools` and `execute_webmcp_tool`. The Chrome it controls needs
+   WebMCP enabled too (`--enable-features=WebMCP`). Your own profile's flag doesn't carry over
+   to a separate profile.
 
 Try these prompts and watch the DevTools **Invoked tools** log:
 - "Add buy milk and call mom to my list."
@@ -744,7 +763,136 @@ way to tune tools.
       via `registerTool(tool, { exposedTo: ['https://trusted.example'] })`. An iframe
       needs `allow="tools"`.
 - [ ] Size budgets: description ≤ 500 chars, parameter description ≤ 150,
-      name ≤ 30, output ≤ 1.5K.
+      tool and parameter names ≤ 30, output ≤ 1.5K.
+
+---
+
+## Step 17 — Tools that need a browser permission: `remind_me`
+
+Some features need the user's permission: notifications, location, the camera.
+**WebMCP doesn't skip these popups.** A tool is my page's own JavaScript, so it gets the
+same permission prompt as the page. The prompt belongs to the browser, so the agent
+can't press "Allow" for the user.
+
+That gives me 3 rules:
+1. **Don't ask for permission inside `execute`.** Some browsers accept the request only
+   after a real click, and the agent waits with no answer if the user ignores the popup.
+2. **Check the state first**, and return a clear status the agent can act on.
+3. **Let the human ask.** Show a button on the page. The click asks the browser.
+
+| `Notification.permission` | What the tool does |
+|---|---|
+| `"granted"` | Sets the reminder |
+| `"default"` (not asked yet) | Shows an "Allow reminders" button and tells the agent to wait |
+| `"denied"` | Tells the agent the user must change it in the site settings |
+
+First, add this to **index.html**, under the list:
+```html
+<p id="reminder-permission" hidden>
+  An assistant wants to set a reminder.
+  <button type="button" id="allow-reminders">Allow reminders</button>
+</p>
+<p id="reminder-status" role="status"></p>
+```
+
+Then add this to the end of **app.js**:
+```js
+const permissionBox = document.getElementById("reminder-permission");
+const reminderStatus = document.getElementById("reminder-status");
+
+// Only a real click from the user asks the browser for permission.
+document.getElementById("allow-reminders").addEventListener("click", async () => {
+  const result = await Notification.requestPermission();
+  permissionBox.hidden = true;
+  reminderStatus.textContent =
+    result === "granted" ? "Reminders allowed. Ask the assistant again." : "Reminders not allowed.";
+});
+
+export function askForNotificationPermission() {
+  permissionBox.hidden = false;
+}
+
+const MAX_MINUTES = 24 * 60;
+
+// Shows a notification for a to-do after some minutes, while this tab stays open.
+export function scheduleReminder(id, minutes) {
+  const todo = todos.find((t) => t.id === id);
+  if (!todo) throw new Error(`No to-do with id ${id}. Call list_todos to see valid ids.`);
+  if (!Number.isInteger(minutes) || minutes < 1 || minutes > MAX_MINUTES) {
+    throw new Error(`minutes must be a whole number from 1 to ${MAX_MINUTES}.`);
+  }
+  setTimeout(() => {
+    new Notification("To-do reminder", { body: `#${todo.id} ${todo.text}` });
+  }, minutes * 60_000);
+  reminderStatus.textContent = `Reminder set: #${todo.id} in ${minutes} min.`;
+  return todo;
+}
+```
+
+Add `scheduleReminder` and `askForNotificationPermission` to the import in
+**webmcp.js**, then:
+```js
+const remindMeTool = {
+  name: "remind_me",
+  description:
+    "Sets a browser notification reminder for one to-do after some minutes. Works only while this tab stays open. The user must allow notifications first.",
+  inputSchema: {
+    type: "object",
+    properties: {
+      id: { type: "integer", description: "The to-do id, from the list_todos tool." },
+      minutes: { type: "integer", description: "How many minutes from now, 1 to 1440." },
+    },
+    required: ["id", "minutes"],
+  },
+  execute: async ({ id, minutes }) => {
+    if (!("Notification" in window)) {
+      return "This browser can't show notifications. Tell the user.";
+    }
+    if (Notification.permission === "denied") {
+      return "Notifications are blocked for this site. Tell the user they can allow them in the site settings, then try again.";
+    }
+    if (Notification.permission === "default") {
+      askForNotificationPermission(); // shows the button, doesn't ask the browser
+      return "Not done yet: the user must press 'Allow reminders' on the page. Ask them to do that, then call remind_me again.";
+    }
+    const todo = scheduleReminder(id, minutes);
+    return `Reminder set for to-do #${todo.id} "${todo.text}" in ${minutes} minute(s).`;
+  },
+};
+```
+Add `remindMeTool` to the `staticTools` array from Step 10, so it's registered (and rolled
+back) with the others.
+
+Why the permission states are **returned, not thrown**: they aren't bugs. They're normal
+answers that tell the agent what to do next ("ask the user to press the button"). Wrong
+input (a bad `id`) still throws, like in Step 6.
+
+✅ **Test** (from the console, like Step 4):
+1. Add a to-do. In the site settings, set Notifications to **Ask**.
+2. Call `remind_me` with `{ id: 1, minutes: 1 }`. The result says "Not done yet", and the
+   **Allow reminders** button appears. No browser popup yet.
+3. Press the button and allow. Call `remind_me` again. A notification appears after a minute.
+4. Block notifications in the site settings and call it again. You get the "blocked" answer.
+
+### The same pattern for other permissions
+- **Location:** check `navigator.permissions.query({ name: "geolocation" })` first. Return
+  the results the agent needs (nearby stores), not the exact coordinates, because
+  everything a tool returns goes into the AI's context.
+- **Camera / microphone:** always start from a button. A person should see that a camera
+  or microphone is turning on.
+- **Watch out for old blog code:** many posts show `client.requestUserInteraction()`. It
+  isn't in the current spec, and the second argument of `execute` is `{ signal }`.
+
+### Limits of this demo
+- The reminder uses `setTimeout`, so it fires only while the tab stays open. A real app
+  would schedule it on the server and send a push notification.
+- Reminders are lost when the page reloads.
+
+Add to the **Step 16 checklist**:
+- [ ] Tools never call a permission request (`requestPermission`, `getUserMedia`,
+      `getCurrentPosition` while not yet allowed). They check the state, and the human
+      grants it from a button.
+- [ ] Permission states come back as clear statuses the agent can act on.
 
 ---
 
