@@ -10,6 +10,21 @@ import {
 
 const mc = document.modelContext;
 
+// Shared by update_todo and delete_todo.
+const todoIdSchema = {
+	type: "integer",
+	description:
+		"The to-do's permanent id from list_todos. This is not its position in the list. Ids never change and are never reused.",
+};
+
+// Includes the current to-dos so the agent can recover without another call.
+function todoNotFound(id) {
+	const current = todos.map((t) => `#${t.id} ${t.text}`).join(", ") || "none";
+	return new Error(
+		`No to-do with id ${id}. It may already be deleted. Current to-dos: ${current}. Do not guess: ask the user if it is unclear which one they mean.`,
+	);
+}
+
 const addTodoTool = {
 	name: "add_todo",
 	description: "Add a new item to the user's todo list.",
@@ -53,10 +68,7 @@ const updateTodoTool = {
 	inputSchema: {
 		type: "object",
 		properties: {
-			id: {
-				type: "integer",
-				description: "The to-do id, from the list_todos tool.",
-			},
+			id: todoIdSchema,
 			action: {
 				type: "string",
 				enum: ["complete", "reopen", "toggle"],
@@ -68,11 +80,7 @@ const updateTodoTool = {
 	},
 	execute: async ({ id, action = "toggle" }) => {
 		const todo = todos.find((t) => t.id === id);
-		if (!todo) {
-			throw new Error(
-				`No to-do with id ${id}. Call list_todos to see valid ids.`,
-			);
-		}
+		if (!todo) throw todoNotFound(id);
 		if (!["complete", "reopen", "toggle"].includes(action)) {
 			throw new Error(
 				`Unknown action "${action}". Use complete, reopen, or toggle.`,
@@ -90,20 +98,14 @@ const deleteTodoTool = {
 	inputSchema: {
 		type: "object",
 		properties: {
-			id: {
-				type: "integer",
-				description: "The to-do id, from the list_todos tool.",
-			},
+			id: todoIdSchema,
 		},
 		required: ["id"],
 	},
 	annotations: { consequentialHint: true },
 	execute: async ({ id }) => {
 		const removed = removeTodo(id);
-		if (!removed)
-			throw new Error(
-				`No to-do with id ${id}. Call list_todos to see valid ids.`,
-			);
+		if (!removed) throw todoNotFound(id);
 
 		return `Deleted to-do #${id}: ${removed.text}`;
 	},
