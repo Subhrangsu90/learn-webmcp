@@ -74,7 +74,8 @@ h1 {
 }
 
 /* Yellow tab-style button, like "Show Notes" */
-#add-form button {
+#add-form button,
+#feedback button {
 	font-family: var(--display);
 	font-style: italic;
 	font-weight: 700;
@@ -88,7 +89,8 @@ h1 {
 	transition: transform 0.15s;
 }
 
-#add-form button:hover {
+#add-form button:hover,
+#feedback button:hover {
 	transform: translateY(-2px) rotate(-1deg);
 }
 
@@ -155,11 +157,87 @@ li.done:hover {
 	background: var(--ink);
 }
 
-form:tool-form-active {
+/* ---------- Feedback form: a paper card with labels above the fields ---------- */
+#feedback {
+	display: flex;
+	flex-direction: column;
+	padding: 24px;
+	background: rgba(255, 255, 255, 0.6);
+	border: 1.5px solid var(--ink);
+	border-radius: 3px;
+}
+
+#feedback label {
+	margin-bottom: 6px;
+	font-weight: 600;
+}
+
+#feedback select,
+#feedback textarea {
+	margin-bottom: 20px;
+	font: inherit;
+	padding: 10px 12px;
+	color: var(--ink);
+	background: #fff;
+	border: 1.5px solid var(--ink);
+	border-radius: 3px;
+}
+
+#feedback textarea {
+	min-height: 120px;
+	resize: vertical;
+}
+
+#feedback select:focus,
+#feedback textarea:focus {
+	outline: none;
+	box-shadow: 4px 4px 0 var(--yellow);
+}
+
+#feedback button {
+	align-self: flex-start;
+}
+
+/* ---------- Status message under the form ---------- */
+#status {
+	margin: 20px 0 0;
+	padding: 12px 14px;
+	background: #fff;
+	border: 1px dashed var(--ink);
+	border-left: 6px solid var(--yellow);
+	border-radius: 3px;
+	overflow-wrap: anywhere;
+}
+
+/* no empty box before there is a message */
+#status:empty {
+	display: none;
+}
+
+/* ---------- Links between the two pages ---------- */
+a {
+	display: inline-block;
+	margin-top: 24px;
+	padding: 2px 4px;
+	color: var(--ink);
+	text-decoration: underline;
+	text-decoration-color: var(--yellow);
+	text-decoration-thickness: 3px;
+	text-underline-offset: 4px;
+	transition: background 0.15s;
+}
+
+a:hover {
+	background: var(--yellow);
+}
+
+/* ---------- While an agent is using the form ---------- */
+#feedback:tool-form-active {
 	outline: 2px solid rebeccapurple;
 	background: #f6f0ff;
 }
 
 :tool-submit-active {
-	outline: 2px dashed orange;
+	outline: 2px dashed rebeccapurple;
+	outline-offset: 3px; /* keeps the dashes off the yellow button */
 }
