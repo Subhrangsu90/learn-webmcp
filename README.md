@@ -633,6 +633,7 @@ Add to **feedback.js**:
 const mc = document.modelContext;
 
 mc?.addEventListener('toolactivated', (e) => {
+  if (form.hasAttribute('toolautosubmit')) return;   // already submitted, keep the thank-you message
   status.textContent = `🤖 An agent filled in "${e.toolName}". Please check it.`;
 });
 
@@ -640,7 +641,8 @@ mc?.addEventListener('toolcancel', (e) => {
   status.textContent = `Agent cancelled "${e.toolName}".`;
 });
 ```
-- `toolactivated` fires after the fields are pre-filled.
+- `toolactivated` fires after the fields are pre-filled. With `toolautosubmit` it fires after
+  the submit, so the listener skips that case.
 - `toolcancel` fires when the call is cancelled. The docs say `reset()` fires it too, but in
   Chrome 159 `reset()` ended the call without firing it.
 

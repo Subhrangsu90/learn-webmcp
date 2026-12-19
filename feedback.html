@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Send Feedback</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+    <h1>Send Feedback</h1>
+
+    <form id="feedback" toolname="send_feedback" tooldescription="Sends feedback about the to-do app to its developers. Use it when the user wants to report a bug, suggest a feature, or share praise."
+        toolautosubmit>
+        <label for="topic">Topic</label>
+        <select name="topic" id="topic" required>
+            <option value="bug">Bug report</option>
+            <option value="idea">Feature idea</option>
+            <option value="praise">Praise</option>
+        </select>
+
+        <label for="message">Message</label>
+        <textarea id="message" name="message" required
+            toolparamdescription="The feedback text, in the user's own words."></textarea>
+
+        <button type="submit">Send Feedback</button>
+    </form>
+
+    <p id="status"></p>
+    <a href="index.html">← back to todos</a>
+    <script type="module" src="feedback.js"></script>
+
+</body>
+
+</html>

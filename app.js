@@ -6,15 +6,21 @@ export const changes = new EventTarget();
 
 const MAX_TEXT_LENGTH = 200;
 
+// Wrong input, not a bug. Its message is safe to show to the user or the agent.
+export class InputError extends Error {}
+
 // Add a new todo to the list and re-render the UI.
 // Validation lives here, so the Add button and the agent's add_todo tool both get it.
 export function addTodo(rawText) {
-	const text = String(rawText ?? "").trim();
+	if (typeof rawText !== "string") {
+		throw new InputError("A to-do must be text.");
+	}
+	const text = rawText.trim();
 	if (!text) {
-		throw new Error("A to-do needs some text.");
+		throw new InputError("A to-do needs some text.");
 	}
 	if (text.length > MAX_TEXT_LENGTH) {
-		throw new Error(
+		throw new InputError(
 			`A to-do can be at most ${MAX_TEXT_LENGTH} characters (got ${text.length}).`,
 		);
 	}

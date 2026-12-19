@@ -88,21 +88,28 @@ My first tool, from `webmcp.js`:
 ```js
 const addTodoTool = {
 	name: "add_todo",
-	description: "Add a new item to the user's todo list.",
+	description:
+		"Adds a new item to the user's to-do list. Use it when the user wants to remember or plan something.",
 	inputSchema: {
 		type: "object",
 		properties: {
 			text: {
 				type: "string",
 				description:
-					'What the user needs to do, for example "Buy milk".',
+					'What the user needs to do, for example "Buy milk". Up to 200 characters.',
 			},
 		},
 		required: ["text"],
 	},
+	annotations: { untrustedContentHint: true }, // the result repeats the to-do text
 	execute: async ({ text }) => {
-		const todo = addTodo(text); // the same function the Add button uses
-		return `Added todo #${todo.id}: ${todo.text}`;
+		try {
+			const todo = addTodo(text); // the same function the Add button uses
+			return `Added todo #${todo.id}: ${todo.text}`;
+		} catch (err) {
+			if (err instanceof InputError) return `Not added: ${err.message}`;
+			throw err; // a real bug
+		}
 	},
 };
 ```
@@ -113,7 +120,7 @@ const addTodoTool = {
 - The agent reads the string you return, so make it say what happened.
 - `throw new Error('...')` marks the call as failed, and DevTools shows the message. The
   caller of `executeTool` doesn't get it: in Chrome 159 it only sees `OperationError: Tool
-  execution failed.` If the agent needs the reason, return it as a normal result. See
+execution failed.` If the agent needs the reason, return it as a normal result. See
   [deep dive, section 5](webmcp-deep-dive.md#5-errors-what-the-agent-really-sees).
 
 ---
@@ -160,7 +167,7 @@ all booleans, and they all default to `false`.
 | ---------------------- | --------------------------------------------------------------------------------------- | -------------------------------------- |
 | `readOnlyHint`         | The tool only reads and changes nothing                                                 | `list_todos`, `suggest_todos`          |
 | `consequentialHint`    | The action is important, irreversible or high-stakes, so the agent should confirm first | `delete_todo`, `clear_completed`       |
-| `untrustedContentHint` | The output holds user-generated or outside content that could carry a prompt injection  | `suggest_todos` (fetches outside data) |
+| `untrustedContentHint` | The output holds user-generated or outside content that could carry a prompt injection  | `suggest_todos` (outside data), `list_todos` (to-do text) |
 | `debugging`            | The tool is only for debugging                                                          | Chrome 156+                            |
 
 ```js
@@ -205,6 +212,9 @@ mc.addEventListener("toolchange", async () => {
 
 The same trick gives you all-or-nothing registration. Register every tool with one shared
 signal, and call `abort()` on it if any registration fails.
+
+In my app, `syncToolGroups` in `webmcp.js` does this for groups of tools. `update_todo` and
+`delete_todo` exist only while the list has to-dos.
 
 ### Cancel: stop a tool that is running
 
@@ -275,12 +285,12 @@ form.addEventListener("submit", (e) => {
 
 ### Showing that an agent is working
 
-| Hook                                             | When it applies                                 |
-| ------------------------------------------------ | ----------------------------------------------- |
-| `toolactivated` event on `document.modelContext` | After the agent has filled in the fields        |
-| `toolcancel` event on `document.modelContext`    | When the call is cancelled (see below)          |
-| `form:tool-form-active` CSS                      | While the agent is working on the form          |
-| `:tool-submit-active` CSS                        | On the submit button, during that time          |
+| Hook                                             | When it applies                          |
+| ------------------------------------------------ | ---------------------------------------- |
+| `toolactivated` event on `document.modelContext` | After the agent has filled in the fields |
+| `toolcancel` event on `document.modelContext`    | When the call is cancelled (see below)   |
+| `form:tool-form-active` CSS                      | While the agent is working on the form   |
+| `:tool-submit-active` CSS                        | On the submit button, during that time   |
 
 The docs say `reset()` fires `toolcancel` too, but in Chrome 159 it ended the call without
 firing the event.
@@ -314,30 +324,30 @@ Good tools are small, honest and safe. Tick an item when every tool in the app m
 
 **Design**
 
-- [ ] One job per tool, with no overlapping tools.
-- [ ] Names separate doing from starting: `create_event` vs `start_event_creation`.
-- [ ] Descriptions say what the tool does, in positive words.
-- [ ] Specific types (`integer`, `enum`), with the choices explained in plain words.
-- [ ] A tool is registered only while it can be used. Tools are registered in batches:
+- [x] One job per tool, with no overlapping tools.
+- [x] Names separate doing from starting: `create_event` vs `start_event_creation`.
+- [x] Descriptions say what the tool does, in positive words.
+- [x] Specific types (`integer`, `enum`), with the choices explained in plain words.
+- [x] A tool is registered only while it can be used. Tools are registered in batches:
       all succeed, or none stay.
 
 **Behavior**
 
-- [ ] The UI updates before the tool returns success.
-- [ ] Validation is strict in code and loose in the schema, with descriptive errors.
-- [ ] `signal` is passed to long work, and there's a clear point after which the action
+- [x] The UI updates before the tool returns success.
+- [x] Validation is strict in code and loose in the schema, with descriptive errors.
+- [x] `signal` is passed to long work, and there's a clear point after which the action
       can no longer be cancelled.
-- [ ] Actions point at exact values (an id, not "the first one") so they don't act on
+- [x] Actions point at exact values (an id, not "the first one") so they don't act on
       stale state.
 
 **Security**
 
-- [ ] Annotations are honest: `readOnlyHint`, `consequentialHint`, `untrustedContentHint`.
-- [ ] Output from outside sources or other users is marked `untrustedContentHint`,
+- [x] Annotations are honest: `readOnlyHint`, `consequentialHint`, `untrustedContentHint`.
+- [x] Output from outside sources or other users is marked `untrustedContentHint`,
       because of prompt injection.
-- [ ] Tools stay same-origin unless you share them with trusted sites via `exposedTo`.
+- [x] Tools stay same-origin unless you share them with trusted sites via `exposedTo`.
       An iframe needs `allow="tools"`.
-- [ ] Size limits: tool and parameter names 30 characters, parameter description 150, tool description 500,
+- [x] Size limits: tool and parameter names 30 characters, parameter description 150, tool description 500,
       output 1,500.
 
 Sources: [best practices](https://developer.chrome.com/docs/ai/webmcp/best-practices),
@@ -359,15 +369,15 @@ Tick a step when you finish it in [README.md](../README.md).
 |  ✅  | 5    | Read-only tool                   | `list_todos`, `readOnlyHint`                          |
 |  ✅  | 6    | Enums and validation             | `update_todo`                                         |
 |  ✅  | 7    | Risky tool                       | `delete_todo`, `consequentialHint`                    |
-|  ⬜  | 8    | Dynamic tool                     | `clear_completed`, AbortSignal, `toolchange`          |
-|  ⬜  | 9    | Slow tool and cancellation       | `suggest_todos`, `signal`                             |
-|  ⬜  | 10   | All-or-nothing registration      | A shared AbortController                              |
-|  ⬜  | 11   | A form as a tool                 | `send_feedback` (declarative)                         |
-|  ⬜  | 12   | Agent submits and gets a reply   | `toolautosubmit`, `respondWith`                       |
-|  ⬜  | 13   | Show when an agent is working    | `toolactivated`, `:tool-form-active`                  |
-|  ⬜  | 14   | Newer Chrome extras              | `outputSchema`, `waitForToolsUntil`                   |
-|  ⬜  | 15   | Test with a real agent           | The Inspector extension or DevTools MCP               |
-|  ⬜  | 16   | Best-practice review             | [The checklist above](#9-best-practices-and-security) |
+|  ✅  | 8    | Dynamic tool                     | `clear_completed`, AbortSignal, `toolchange`          |
+|  ✅  | 9    | Slow tool and cancellation       | `suggest_todos`, `signal`                             |
+|  ✅  | 10   | All-or-nothing registration      | A shared AbortController                              |
+|  ✅  | 11   | A form as a tool                 | `send_feedback` (declarative)                         |
+|  ✅  | 12   | Agent submits and gets a reply   | `toolautosubmit`, `respondWith`                       |
+|  ✅  | 13   | Show when an agent is working    | `toolactivated`, `:tool-form-active`                  |
+|  ✅  | 14   | Newer Chrome extras              | `outputSchema`, `waitForToolsUntil`                   |
+|  ✅  | 15   | Test with a real agent           | The Inspector extension or DevTools MCP               |
+|  ✅  | 16   | Best-practice review             | [The checklist above](#9-best-practices-and-security) |
 |  ⬜  | 17   | Tool that needs a permission     | `remind_me`, `Notification.permission`                |
 
 ✅ done · ⏳ in progress · ⬜ not started

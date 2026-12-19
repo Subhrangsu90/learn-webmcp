@@ -100,9 +100,11 @@ h1 {
 }
 
 li {
-	position: relative; /* anchor for the absolute Remove button */
+	position: relative;
+	/* anchor for the absolute Remove button */
 	cursor: pointer;
-	padding: 10px 100px 10px 12px; /* right space for the Remove button */
+	padding: 10px 100px 10px 12px;
+	/* right space for the Remove button */
 	margin-bottom: 10px;
 	background: rgba(255, 255, 255, 0.6);
 	border: 1px solid var(--ink);
@@ -151,4 +153,13 @@ li.done:hover {
 #list button:hover {
 	color: #fff;
 	background: var(--ink);
+}
+
+form:tool-form-active {
+	outline: 2px solid rebeccapurple;
+	background: #f6f0ff;
+}
+
+:tool-submit-active {
+	outline: 2px dashed orange;
 }
